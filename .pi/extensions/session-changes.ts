@@ -1,26 +1,25 @@
 import { exec } from "child_process";
 import { promisify } from "util";
 import { resolve, relative } from "path";
+import type { SessionEntry } from "@earendil-works/pi-coding-agent";
 
 const execAsync = promisify(exec);
 
-// 临时兜底：如果甲的 collectChangedFiles 还没写好，用这个简单版
-function collectChangedFiles(entries: any[]): Map<string, { writes: number; edits: number }> {
+// 统计会话中 write/edit 工具触达的文件，并将路径统一为绝对路径。
+export function collectChangedFiles(entries: SessionEntry[]): Map<string, { writes: number; edits: number }> {
   const map = new Map<string, { writes: number; edits: number }>();
   for (const entry of entries) {
-    if (entry.message?.role === "assistant" && Array.isArray(entry.message.content)) {
-      for (const block of entry.message.content) {
-        if (block.type === "toolCall" && (block.name === "write" || block.name === "edit")) {
-          const p = block.arguments?.path;
-          if (p) {
-            const absPath = resolve(process.cwd(), p);
-            const current = map.get(absPath) || { writes: 0, edits: 0 };
-            if (block.name === "write") current.writes++;
-            else current.edits++;
-            map.set(absPath, current);
-          }
-        }
-      }
+    if (entry.type !== "message" || entry.message.role !== "assistant") continue;
+    for (const block of entry.message.content) {
+      if (block.type !== "toolCall" || (block.name !== "write" && block.name !== "edit")) continue;
+      // 工具参数来自会话中的模型输出，只接受字符串路径。
+      const toolPath = block.arguments.path;
+      if (typeof toolPath !== "string" || toolPath.length === 0) continue;
+      const absPath = resolve(process.cwd(), toolPath);
+      const current = map.get(absPath) ?? { writes: 0, edits: 0 };
+      if (block.name === "write") current.writes++;
+      else current.edits++;
+      map.set(absPath, current);
     }
   }
   return map;
@@ -76,4 +75,4 @@ export default function registerSessionChanges(pi: any) {
       ctx.ui.notify(lines.join("\n"), "info");
     },
   });
-}4
+}
