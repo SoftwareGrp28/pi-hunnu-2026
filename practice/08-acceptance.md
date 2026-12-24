@@ -35,6 +35,7 @@ cd ../..
 - 首次启动若询问项目信任，选择信任；自动化复验可加 `--approve`。
 - **扩展加载方式**：扩展在 `.pi/extensions/session-changes.ts`，是项目级扩展，从仓库根目录启动时自动加载（启动日志 `[Extensions] project` 可看到）；不自动加载时可用 `.\pi-test.ps1 -e .pi/extensions/session-changes.ts` 显式指定。
 - 自动化复验（本次使用）：`.\pi-test.ps1 --mode rpc --approve`，然后向 stdin 发送 `{"type":"prompt","message":"/changes"}`，从 stdout 的 `extension_ui_request`（`method: notify`）读取结果。
+- 随附截图均为实际在 Windows Terminal 中操作 Pi 界面的截图（同版本演示目录 `D:\pi\p8-demo`）；数据结果与本次 `D:\pi\p8-fresh` 新检出目录的复验一致。
 
 **示例输入与预期结果**：在会话中让 Pi 用 `write` 新建 `docs/new.md`，用 `edit` 修改 `src/a.ts` 两次，然后输入：
 
@@ -50,7 +51,7 @@ cd ../..
   M src\a.ts             +2 -0        edit ×2
 ```
 
-![新人检出目录运行步骤](assets/08/06-run.png)
+![小组版 Pi 启动界面：`[Extensions]` 中列出 `session-changes.ts`](assets/08/06-run.png)
 
 ## 三、验收结果
 
@@ -62,8 +63,8 @@ cd ../..
 
 | 版本 | `/changes` 的实际结果 |
 | --- | --- |
-| 原版（课程版基线 `c3cc916`） | `/changes` 不是扩展命令，被当作普通提问发给模型（RPC `disposition: "started"`），模型回复 “I don't have a `/changes` command available.”，没有文件列表 |
-| 小组版（`5a6e61b4a`） | `/changes` 作为扩展命令立即执行（`disposition: "handled"`），输出文件列表：`A docs\new.md write ×1`、`M src\a.ts +2 -0 edit ×2`，与 `git status --short`（`M src/a.ts`、`?? docs/`）一致 |
+| 原版（课程版基线 `c3cc916`） | `/changes` 不是扩展命令，被当作普通提问发给模型（RPC `disposition: "started"`）；模型自行读文件并总结了会话改动（截图 02），没有 `/changes` 命令的文件列表输出 |
+| 小组版（`5a6e61b4a`） | `/changes` 作为扩展命令立即执行（`disposition: "handled"`），输出文件列表：`A docs\new.md write ×1`、`M src\a.ts +2 -0 edit ×2`，与 `git status --short`（`M src/a.ts`、`?? docs/`）一致（截图 03） |
 
 ![原版 /changes 的实际结果](assets/08/02-original.png)
 
@@ -80,7 +81,9 @@ cd ../..
 | 空会话（`new_session` 后）执行 `/changes` | `本次会话还没有修改文件（仅统计 write/edit）` | 一致 |
 | 新会话只调用 `read` 后执行 `/changes` | `本次会话还没有修改文件（仅统计 write/edit）` | 一致（只读工具不计入） |
 
-![边界情况实际输出](assets/08/04-boundary.png)
+![空会话边界情况实际输出](assets/08/04-boundary.png)
+
+上图为空会话边界（`/new` 后执行 `/changes`）的实测界面；其余边界场景按上表逐项执行，结果与预期一致。
 
 **结论**：边界情况通过。
 
